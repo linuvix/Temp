@@ -6,6 +6,7 @@ import re
 import random
 import subprocess
 import requests
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from unicodedata import normalize
 from difflib import SequenceMatcher
@@ -16,6 +17,20 @@ from twisted.python.failure import Failure
 from Components.config import config
 from .compat import *
 from .setup import *
+from sqlite3 import connect as _sqlite_connect
+
+@contextmanager
+def connect(*args, **kwargs):
+    """SQLite connection context manager that also closes the connection."""
+    conn = _sqlite_connect(*args, **kwargs)
+    try:
+        yield conn
+        conn.commit()
+    except:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 # --- PY2 SSL fix: force weak ciphers globally (needed by SofaScore) ---
@@ -436,7 +451,6 @@ class LiveFetchBase(object):
 		self.screen.matches = final_list
 		if self.screen.link not in ("end", "today", "yesterday", "tomorrow"):
 			try:
-				from sqlite3 import connect
 				from os.path import join
 				PLUGINPATH = "/usr/lib/enigma2/python/Plugins/Extensions/FootOnSat"
 				with connect(join(PLUGINPATH, "db/footonsat.db")) as conn:
