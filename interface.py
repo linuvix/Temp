@@ -14,7 +14,8 @@ import requests
 import subprocess
 import signal
 from time import strftime
-from sqlite3 import connect
+from contextlib import contextmanager
+from sqlite3 import connect as _sqlite_connect
 from bs4 import BeautifulSoup
 from unicodedata import normalize
 from difflib import SequenceMatcher
@@ -53,6 +54,19 @@ from twisted.web.client import getPage, downloadPage
 from .fetch_sources import WebClientContextFactory, TLSAdapter, get_live_fetcher
 from .YouTubeVideoUrl import YouTubeVideoUrl
 from .compat import *
+
+@contextmanager
+def connect(*args, **kwargs):
+    """SQLite connection context manager that also closes the connection."""
+    conn = _sqlite_connect(*args, **kwargs)
+    try:
+        yield conn
+        conn.commit()
+    except:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 from .setup import *
 from .fetch_details import *
 
@@ -2003,7 +2017,6 @@ class FootOnSat(Screen):
 		try:
 			import json
 			import re
-			from sqlite3 import connect
 			from os.path import join
 
 			with connect(join(PLUGINPATH, "db/footonsat.db")) as conn:
